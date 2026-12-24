@@ -30,6 +30,17 @@ class TestGetUniqueSymbolsInLets(unittest.TestCase):
         sets, occurrences = get_unique_symbols_in_lets(expr)
         union = set().union(*sets)
         self.assertTrue(union.issubset(set(occurrences)))
+    def test_empty_sequences(self):
+        expr, _ = RpExprParser(window_size=8)([[], []])
+        self.assertEqual(get_unique_symbols_in_lets(expr), ([set(), set()], {}))
+
+    def test_single_primitive_counts_are_aggregated(self):
+        expr, _ = RpExprParser(window_size=8)([[0], [0]])
+        self.assertEqual(get_unique_symbols_in_lets(expr), ([{0}, {0}], {0: 2}))
+
+    def test_one_empty_sequence(self):
+        expr, _ = RpExprParser(window_size=8)([[], [0]])
+        self.assertEqual(get_unique_symbols_in_lets(expr), ([set(), {0}], {0: 1}))
 
 
 if __name__ == "__main__":

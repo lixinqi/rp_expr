@@ -2,6 +2,10 @@
 
 Repeat-pattern expression（重复模式表达式）解析与联合去重库，提供序列 token 化、重复 pattern 折叠与 symbol DAG 构建。遵循 MIT License，见 `LICENSE`。
 
+## get_unique_symbols_in_lets：将序列差异转为集合差异
+
+联合解析两个序列后，`get_unique_symbols_in_lets(expr)` 返回 `(list[set[TokenId]], dict[TokenId, int])`。第一个元素包含每段序列的非 root 可达 TokenId 集合，可用两个集合的对称差比较序列结构；第二个元素汇总所有输入序列中各 TokenId 的展开出现次数。完整类型、统计口径及示例见 [`get_unique_symbols_in_lets.md`](get_unique_symbols_in_lets.md)。
+
 ## 功能
 
 输入是多段 `PrimitiveId` 序列 `list[list[TokenId]]`。模块先对所有序列共享同一套词表，再用分隔符拼接成一条序列并递归折叠重复 pattern：

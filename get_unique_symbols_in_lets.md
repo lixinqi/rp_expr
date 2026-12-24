@@ -36,6 +36,25 @@ def get_unique_symbols_in_lets(
 ) -> UniqueSymbolsInLets
 ```
 
+### Python 返回类型的精确对应
+
+上面的命名字段用于说明两个位置的语义；实际返回的是二元 tuple，不是包含字段的对象。对应的 Viba 类型为：
+
+```viba
+type GetUniqueSymbolsInLetsResult = (
+  list[set[TokenId]]*{按输入顺序排列的非 root 可达 TokenId 集合},
+  dict[TokenId, int*{所有输入 body 中累计的展开出现次数}]
+)
+
+get_unique_symbols_in_lets: (
+  expr: LetsListTokenRpExpr*{联合解析得到的有序 symbol DAG}
+) -> GetUniqueSymbolsInLetsResult
+```
+
+`occurrences` 是所有输入序列的合计，不区分来自哪段序列，不能直接用于比较两段序列各自的频次。这里的 symbol 次数是该 symbol 在折叠表达式递归展开树中的出现次数，不是在原始序列中搜索其 primitive pattern 所得到的全部匹配次数。
+
+两段空序列返回 `([set(), set()], {})`。没有 symbol 的单 token 序列仍保留该 primitive，且其计数为实际出现次数。计数总和在存在可达 symbol 时大于原始总长度；没有 symbol 时等于原始总长度。
+
 ## 集合的构造
 
 对 `expr.body_rp_expr` 中每个 body 分别取值：
