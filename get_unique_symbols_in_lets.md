@@ -1,66 +1,16 @@
-# get_unique_symbols_in_lets
+# `get_unique_symbols_in_lets.viba`
 
 `get_unique_symbols_in_lets(expr)` 把 `RpExprParser` 产出的 `LetsListTokenRpExpr` 读成两份表达同一结构的信息：每段输入序列的有序 motif token 集合，以及每个 TokenId 在展开后的序列里出现多少次。前者用于比较两段序列的结构差异，后者用于回补集合本身丢掉的重复次数。
-
-## 类型
-
-Viba 描述：
-
-```viba
-type TokenId = int
-
-type TokenIdSeq = list[TokenId]
-
-type TokenIdSet = set[TokenId]
-
-type TokenIdOccurrences = map[TokenId, int]
-
-type LetsListTokenRpExpr = {
-  body_rp_expr: list[TokenIdSeq]
-    *{每段输入序列对应一个 root 序列}
-  symbol_token_ids: list[TokenId]
-    *{折叠产生的 symbol TokenId}
-  symbol_token_tensors: list[TokenIdSeq]
-    *{与 symbol_token_ids 按下标一一对应的有序 child 序列}
-}
-
-type UniqueSymbolsInLets = {
-  token_id_sets: list[TokenIdSet]
-    *{每段输入序列一个集合，元素是该序列可达且非 root 的 TokenId}
-  occurrences: TokenIdOccurrences
-    *{每个 TokenId 在全部 body 递归展开后的出现次数}
-}
-
-def get_unique_symbols_in_lets(
-  expr LetsListTokenRpExpr
-) -> UniqueSymbolsInLets
-```
-
-### Python 返回类型的精确对应
-
-上面的命名字段用于说明两个位置的语义；实际返回的是二元 tuple，不是包含字段的对象。对应的 Viba 类型为：
-
-```viba
-type GetUniqueSymbolsInLetsResult = (
-  list[set[TokenId]]*{按输入顺序排列的非 root 可达 TokenId 集合},
-  dict[TokenId, int*{所有输入 body 中累计的展开出现次数}]
-)
-
-get_unique_symbols_in_lets: (
-  expr: LetsListTokenRpExpr*{联合解析得到的有序 symbol DAG}
-) -> GetUniqueSymbolsInLetsResult
-```
-
-`occurrences` 是所有输入序列的合计，不区分来自哪段序列，不能直接用于比较两段序列各自的频次。这里的 symbol 次数是该 symbol 在折叠表达式递归展开树中的出现次数，不是在原始序列中搜索其 primitive pattern 所得到的全部匹配次数。
-
-两段空序列返回 `([set(), set()], {})`。没有 symbol 的单 token 序列仍保留该 primitive，且其计数为实际出现次数。计数总和在存在可达 symbol 时大于原始总长度；没有 symbol 时等于原始总长度。
 
 ## 集合的构造
 
 对 `expr.body_rp_expr` 中每个 body 分别取值：
 
-- body 只有一个 TokenId，且该 TokenId 在 `symbol_token_ids` 中时，取 `reachable_symbols(expr, token)`。这类 body 是整段序列折叠后的 root。
-- 其余情况逐个 TokenId 取 `reachable_symbols` 再取并集。
+
+
+* body 只有一个 TokenId，且该 TokenId 在 `symbol_token_ids` 中时，取 `reachable_symbols(expr, token)`。这类 body 是整段序列折叠后的 root。
+
+* 其余情况逐个 TokenId 取 `reachable_symbols` 再取并集。
 
 最后统一减去 `root_set`。`root_set` 收集所有「body 只有一个 symbol TokenId」的 root，减掉后集合里只剩各段序列内部共享的 motif token，不含各段序列自身的整体标识，两段序列才可以元素对元素地比较。
 
@@ -72,8 +22,11 @@ get_unique_symbols_in_lets: (
 
 由此得到两个直接可用的结论：
 
-- symbol TokenId 的出现次数等于该 motif 在展开序列中出现的次数，包含它被其它 symbol 引用的情况。
-- primitive TokenId 的出现次数等于该 primitive 在原始序列中的出现次数。
+
+
+* symbol TokenId 的出现次数等于该 motif 在展开序列中出现的次数，包含它被其它 symbol 引用的情况。
+
+* primitive TokenId 的出现次数等于该 primitive 在原始序列中的出现次数。
 
 计数包含 symbol TokenId 自身，因此 `sum(occurrences.values())` 大于原始序列长度，两者不可互相替代。
 
@@ -81,7 +34,9 @@ get_unique_symbols_in_lets: (
 
 联合解析两段序列后，共享的有序 motif 在两段序列中得到同一个 symbol TokenId。于是「两段序列结构是否一致」转为「两个集合是否一致」：对称差为空说明两段序列由同一组有序 motif 构成，对称差非空则正好给出只在一侧出现的 motif。
 
-```python
+
+
+```
 from rp_expr import RpExprParser, get_unique_symbols_in_lets
 
 expr, _ = RpExprParser(window_size=8, fold_policy="default")([
@@ -90,7 +45,9 @@ expr, _ = RpExprParser(window_size=8, fold_policy="default")([
 ])
 ```
 
-```python
+
+
+```
 # token_id_sets: list[set[int]]，每段序列一个集合
 # occurrences: dict[int, int]，TokenId 到展开后出现次数
 token_id_sets, occurrences = get_unique_symbols_in_lets(expr)
@@ -112,8 +69,66 @@ dict(sorted(occurrences.items()))
 
 ## 关联测试
 
-| 测试 | 覆盖内容 |
-| --- | --- |
-| `test_returned_sets_and_occurrences` | 两个返回值都存在，集合长度与 body 数一致，集合不含 root |
-| `test_occurrences_count_expanded_token_stream` | primitive 计数等于原始出现次数，root 计数为 1 |
-| `test_occurrences_keys_cover_all_sequence_symbols` | 所有集合元素都出现在 `occurrences` 的键中 |
+
+
+| 测试                                                 | 覆盖内容                              |
+| -------------------------------------------------- | --------------------------------- |
+| `test_returned_sets_and_occurrences`               | 两个返回值都存在，集合长度与 body 数一致，集合不含 root |
+| `test_occurrences_count_expanded_token_stream`     | primitive 计数等于原始出现次数，root 计数为 1   |
+| `test_occurrences_keys_cover_all_sequence_symbols` | 所有集合元素都出现在 `occurrences` 的键中      |
+
+## 附录：Viba 类型定义
+
+函数用指数类型声明：返回类型在前，带 tag 的输入参数通过 `<-` 连接。返回值保留 Python 二元 tuple 的位置结构。
+
+### `get_unique_symbols_in_lets`
+
+
+
+```
+get_unique_symbols_in_lets =
+     SetsAndCounts
+  <- $expr LetsListTokenRpExpr { 联合解析得到的有序 symbol DAG }
+```
+
+### `SetsAndCounts`
+
+
+
+```
+SetsAndCounts =
+  (
+       list[set[TokenId]] { 按输入顺序排列的非 root 可达 TokenId 集合 },
+       dict[TokenId, int { 所有输入 body 中累计的展开出现次数 }]
+  )
+```
+
+输入类型保留源码实际的 NumPy 数组，而不是替换成 Python list；数组是一维 `np.int64` TokenId 序列。
+
+### `LetsListTokenRpExpr`
+
+
+
+```
+LetsListTokenRpExpr =
+    Object                                          { 联合折叠后的有序 symbol DAG }
+  * $symbol_token_ids list[TokenId]      { 折叠产生的 symbol TokenId }
+  * $symbol_token_tensors list[np.ndarray["N", np.int64]]  {
+      与 symbol_token_ids 按下标对应的有序 child TokenId 数组
+    }
+  * $body_rp_expr list[np.ndarray["N", np.int64]]          {
+      按输入顺序排列的 body TokenId 数组
+    }
+```
+
+### `TokenId`
+
+
+
+```
+TokenId = int
+```
+
+`occurrences` 是所有输入序列的合计，不区分来自哪段序列，不能直接用于比较两段序列各自的频次。这里的 symbol 次数是该 symbol 在折叠表达式递归展开树中的出现次数，不是在原始序列中搜索其 primitive pattern 所得到的全部匹配次数。
+
+两段空序列返回 `([set(), set()], {})`。没有 symbol 的单 token 序列仍保留该 primitive，且其计数为实际出现次数。计数总和在存在可达 symbol 时大于原始总长度；没有 symbol 时等于原始总长度。
