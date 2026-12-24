@@ -19,7 +19,8 @@ def get_deduped_structural_diff(
 
     parser = RpExprParser(window_size=8, fold_policy="default")
     expr, _ = parser([a, b])
-    left, right = get_unique_symbols_in_lets(expr)
+    symbol_sets, _occurrences = get_unique_symbols_in_lets(expr)
+    left, right = symbol_sets
     union = left | right
     if not union:
         return None
