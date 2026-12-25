@@ -1,6 +1,6 @@
 # get\_deduped\_structural\_diff：两段序列的结构性差异
 
-`get_deduped_structural_diff(a, b)` 接收两段 PrimitiveId 序列，内部联合调用 `RpExprParser` 和 `get_unique_symbols_in_lets`，把两段序列各自折叠成有序 motif token 集合，再返回：
+`get_deduped_structural_diff(a, b)` 接收两段 PrimitiveId 序列，内部联合调用 `RpExprParser` 和 `get_unique_symbols_in_lets`，得到两段序列各自的 TokenId 计数字典，使用两个字典的 keys 作为有序 motif token 集合，再返回：
 
 $ 
 \text{get\_deduped\_diff}(a, b) = \frac{|A \triangle B|}{|A \cup B|}

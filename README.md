@@ -4,7 +4,7 @@ Repeat-pattern expression（重复模式表达式）解析与联合去重库，�
 
 ## get\_unique\_symbols\_in\_lets：将序列差异转为集合差异
 
-联合解析两个序列后，`get_unique_symbols_in_lets(expr)` 返回 `(list[set[TokenId]], dict[TokenId, int])`。第一个元素包含每段序列的非 root 可达 TokenId 集合；第二个元素汇总所有输入序列中各 TokenId 的展开出现次数。完整类型、统计口径及示例见 [get\_unique\_symbols\_in\_lets.md](get_unique_symbols_in_lets.md)。
+联合解析两个序列后，`get_unique_symbols_in_lets(expr)` 返回 `list[dict[TokenId, int]]`，每段输入序列对应一个计数字典。字典的 keys 是该序列的非 root 可达 TokenId，values 是这些 TokenId 在该序列展开树中的出现次数；计数不再跨序列合并。`dict.keys()` 可以直接做集合运算，无需另行返回 set。完整类型、统计口径及示例见 [get\_unique\_symbols\_in\_lets.md](get_unique_symbols_in_lets.md)。
 
 ## 功能
 
@@ -30,15 +30,15 @@ Repeat-pattern expression（重复模式表达式）解析与联合去重库，�
 
 `get_unique_symbols_in_lets(expr)` 是这套机制的入口：它把 `RpExprParser` 联合解析两段序列后得到的 `LetsListTokenRpExpr` 读成每段序列的有序 motif token 集合，于是「两段序列结构是否一致」变成「两个集合是否一致」。共享的有序 pattern 在两段序列中折叠成同一个 symbol token id，比较两个集合的对称差即可得到只在一侧出现的 motif；顺序不同会得到不同的 token id，因此集合差异反映结构差异而不只是词频差异。
 
-它返回 `(list[set[TokenId]], dict[TokenId, int])`：
+它返回 `list[dict[TokenId, int]]`，列表顺序与输入序列一致：
 
+* 每个字典的 keys：该序列 root 可达、减去所有序列 root 的 TokenId。
 
+* 每个字典的 values：对应 TokenId 在这一段序列展开树中的出现次数。
 
-* 第一个元素：每段输入序列一个集合，元素是该序列 root 可达、去掉 root 自身的 TokenId。
+字典的 keys 同时提供去重后的集合视图，values 保留逐序列的重复次数，无需再返回独立集合或合并计数。
 
-* 第二个元素：每个 TokenId 在全部 body 递归展开后的出现次数，用于在集合之外保留重复次数信息。
-
-类型定义、`occurrences` 的统计口径和示例见 [get\_unique\_symbols\_in\_lets.md](get_unique_symbols_in_lets.md)。
+类型定义、字典 values 的统计口径和示例见 [get\_unique\_symbols\_in\_lets.md](get_unique_symbols_in_lets.md)。
 
 ## 结构性差异分
 
@@ -58,7 +58,7 @@ Repeat-pattern expression（重复模式表达式）解析与联合去重库，�
 
 ## 用法：计算两段序列的对称差
 
-下面的例子演示如何联合解析两段序列并计算它们的 token 集合对称差。`parser` 同时接收两段序列，共享的有序 pattern 会折叠成同一个 symbol token id；`get_unique_symbols_in_lets` 返回每段序列 root 可达、去掉 root 自身的 token 集合与该 TokenId 的出现次数；两个集合的对称差 `sets[0] ^ sets[1]` 就是只在其中一段序列中出现过的 TokenId 集合，可作为两段序列的粗粒度结构差异指标。
+下面的例子演示如何联合解析两段序列并计算它们的 TokenId keys 对称差。`parser` 同时接收两段序列，共享的有序 pattern 会折叠成同一个 symbol token id；`get_unique_symbols_in_lets` 返回每段序列各自的非 root TokenId 计数字典。两个字典的 keys 可以直接做集合运算，values 则分别保留重复次数。
 
 
 
@@ -95,23 +95,20 @@ expr.symbol_token_ids
 
 
 
-```
-# sets: list[set[int]]，每段序列对应一个集合，
-# 包含该序列 root 可达的 TokenId 并去掉 root 自身
-# occurrences: dict[int, int]，TokenId 到展开后出现次数
-sets, occurrences = get_unique_symbols_in_lets(expr)
-sets
-# Out: [{0, 1, 2, 3}, {0, 1, 2, 3}]
+```python
+# counts: list[dict[int, int]]，每段序列一个非 root TokenId 计数字典
+counts = get_unique_symbols_in_lets(expr)
+[dict(sorted(c.items())) for c in counts]
+# Out: [{0: 5, 1: 5, 2: 1, 3: 2}, {0: 4, 1: 4, 2: 1, 3: 1}]
 
-# diff: set[int]，两段序列的对称差，即只在一侧出现过的 TokenId
-# 两段序列只是重复次数不同，共享同一组 motif token，因此对称差为空
-diff = sets[0] ^ sets[1]
+# diff: set[int]，只在一侧的字典 keys 中出现的 TokenId
+diff = counts[0].keys() ^ counts[1].keys()
 diff
 # Out: set()
 
-# 重复次数差异留在 occurrences 中
-dict(sorted(occurrences.items()))
-# Out: {0: 9, 1: 9, 2: 2, 3: 3, 4: 1, 5: 1}
+# 同一 TokenId 的次数按序列保留，而不是合并成 9
+counts[0][0], counts[1][0]
+# Out: (5, 4)
 ```
 
 ## 测试
