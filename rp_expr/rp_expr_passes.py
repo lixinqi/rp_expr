@@ -50,11 +50,15 @@ class FoldTokensPass(Pass):
         self.random_feature_size = 2
         self.id_allocator = id_allocator
         size = id_allocator.NextTokenId()
-        torch.manual_seed(2024)
-        self.embedding = torch.empty(
-            size, self.random_feature_size, dtype=torch.float64
-        ).uniform_(-1, 1)
-        self.embedding.requires_grad_(True)
+        gen = torch.Generator()
+        gen.manual_seed(2024)
+        self.embedding = torch.randint(
+            -(1 << 24),
+            1 << 24,
+            (size, self.random_feature_size),
+            dtype=torch.int64,
+            generator=gen,
+        )
         self.policy = policy
 
     def __call__(self, token_tensor: NaiveTokenRpExpr):
@@ -148,11 +152,15 @@ class FoldTokensPass(Pass):
         windows_size = min(num_tokens, self.window_size)
 
         def GetWeight():
-            torch.manual_seed(2024)
-            weight = torch.empty(
-                windows_size, windows_size, dtype=torch.float64
-            ).uniform_(-1, 1)
-            weight.requires_grad_(True)
+            gen = torch.Generator()
+            gen.manual_seed(2024)
+            weight = torch.randint(
+                -(1 << 24),
+                1 << 24,
+                (windows_size, windows_size),
+                dtype=torch.int64,
+                generator=gen,
+            )
             weight = (
                 torch.triu(weight)
                 .transpose(0, 1)
@@ -182,15 +190,12 @@ class FoldTokensPass(Pass):
     ):
         conv, windows_size = self.GetConv(num_tokens=token_tensor.shape[0])
         input = torch.index_select(self.embedding, 0, token_tensor)
-        input.requires_grad_(True)
         zeros = torch.zeros(
-            windows_size - 1, self.random_feature_size, dtype=torch.float64
+            windows_size - 1, self.random_feature_size, dtype=torch.int64
         )
         input = torch.cat([input, zeros])
         input = input.reshape(1, -1, self.random_feature_size).transpose(1, 2)
-        y = conv(input)
-        y = y.reshape(windows_size, -1)
-        y_hash = y.view(torch.int64)
+        y_hash = conv(input).reshape(windows_size, -1)
         # `pattern_len_sub_1` means `pattern_length - 1`
         pattern_len_sub_1 = (
             torch.arange(windows_size).reshape(-1, 1).expand(y_hash.shape)

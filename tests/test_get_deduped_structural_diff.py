@@ -1,3 +1,4 @@
+import random
 import unittest
 
 from rp_expr import get_deduped_structural_diff
@@ -30,7 +31,20 @@ class TestGetDedupedDiff(unittest.TestCase):
 
     def test_extra_tail_is_detected(self):
         score = get_deduped_structural_diff([0, 1] * 5, [0, 1] * 4 + [2])
-        self.assertAlmostEqual(score, 1 / 3)
+        self.assertAlmostEqual(score, 2 / 7)
+
+    def test_identical_sequences_always_have_zero_diff(self):
+        # Minimal 10-element reproducer that previously triggered float64 conv1d
+        # 1-ULP hash drift on ARM64 and yielded 0.25 instead of 0.0.
+        minimal = [3, 1, 1, 3, 4, 1, 4, 4, 2, 0]
+        self.assertEqual(get_deduped_structural_diff(minimal, minimal), 0.0)
+
+        rng = random.Random(2024)
+        for _ in range(50):
+            length = rng.randint(1, 80)
+            alphabet = rng.randint(1, 8)
+            seq = [rng.randrange(alphabet) for _ in range(length)]
+            self.assertEqual(get_deduped_structural_diff(seq, seq), 0.0)
 
     def test_single_token_sequences(self):
         self.assertEqual(get_deduped_structural_diff([0], [0]), 0.0)

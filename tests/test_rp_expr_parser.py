@@ -1,5 +1,7 @@
 import unittest
+import torch
 from rp_expr import Tokenize
+from rp_expr.rp_expr import NaiveTokenRpExpr, TokenIdAllocator
 from rp_expr.rp_expr_passes import (
     FlattenTokenListPass,
     FoldTokensPass,
@@ -52,6 +54,19 @@ class TestFoldTokensPass(unittest.TestCase):
         self.assertEqual(pattern, [3, 4, 5])
         self.assertEqual(replacement, 8)
         self.assertEqual(output, [8, 1, 8, 6, 2, 8, 6, 7])
+
+    def test_int64_conv1d_matches_identical_subsequence_across_offsets(self):
+        # Previously missed [7, 5, 6] at offsets 0 and 4 on ARM64 due to 1-ULP
+        # float64 conv1d rounding differences.
+        id_allocator = TokenIdAllocator(next_token_id=8)
+        fold_pass = FoldTokensPass(id_allocator, window_size=8, policy="default")
+        token_expr = NaiveTokenRpExpr(
+            tensor=torch.tensor([7, 5, 6, 1, 7, 5, 6], dtype=torch.int64)
+        )
+        success, result = fold_pass(token_expr)
+        self.assertTrue(success)
+        self.assertEqual(result.symbol_token_tensors[0].tolist(), [7, 5, 6])
+        self.assertEqual(result.body_rp_expr.tensor.tolist(), [8, 1, 8])
 
 
 class TestRecursiveFoldTokensPass(unittest.TestCase):

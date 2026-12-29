@@ -31,7 +31,7 @@ a_ids
 b_ids
 # Out: [0, 0, 0, 1, 1, 1, 2, 2, 2]
 get_deduped_structural_diff(a_ids, b_ids)
-# Out: 0.5
+# Out: 0.2857142857142857
 ```
 
 ## 示例
@@ -47,10 +47,10 @@ diff("AAABBBCCCD", "AAABBBCCCD")
 # Out: 0.0
 
 diff("AAABBBCCCD", "AAABBBCCCE")
-# Out: 0.6
+# Out: 0.4
 
 diff("AAABBBCCCD", "AAABBBCCCDD")
-# Out: 0.125
+# Out: 0.14285714285714285
 
 diff("ABABABABAB", "ABABABAB")
 # Out: 0.0
@@ -68,7 +68,7 @@ diff("ABC" * 5, "ACB" * 5)
 # Out: 0.5714285714285714
 
 diff("AB" * 5, "AB" * 4 + "C")
-# Out: 0.3333333333333333
+# Out: 0.2857142857142857
 
 diff("", "")
 # Out: None
@@ -82,15 +82,15 @@ diff("", "AB" * 5)
 | 对比场景                          | 分数    | 含义                            |
 | ----------------------------- | ----- | ----------------------------- |
 | `AAABBBCCCD` vs `AAABBBCCCD`  | 0.0   | 完全相同                          |
-| `AAABBBCCCD` vs `AAABBBCCC`   | 0.5   | 少了一个尾部 motif                  |
-| `AAABBBCCCD` vs `AAABBBCCCE`  | 0.6   | 大部分结构共享，尾部符号变化                |
-| `AAABBBCCCD` vs `AAABBBCCCDD` | 0.125 | 只多出一段重复 D                     |
+| `AAABBBCCCD` vs `AAABBBCCC`   | 0.286 | 少了一个尾部 motif                  |
+| `AAABBBCCCD` vs `AAABBBCCCE`  | 0.4   | 大部分结构共享，尾部符号变化                |
+| `AAABBBCCCD` vs `AAABBBCCCDD` | 0.143 | 只多出一段重复 D                     |
 | `ABABABABAB` vs `ABABABAB`    | 0.0   | 仅重复次数不同，共享同一批 motif 桶         |
 | `AB*300` vs `AB*250`          | 0.111 | 重复次数接近，只差少量高层桶符号              |
 | `AB` vs `AB*300`              | 0.6   | 重复规模差异大，桶结构差异明显               |
 | `ABABAB` vs `ACACAC`          | 0.833 | 子表达式内容变化，结构性差异大               |
 | `ABC*5` vs `ACB*5`            | 0.571 | 顺序改变，ordered motif 变成不同 token |
-| `AB*5` vs `AB*4+C`            | 0.333 | 多出不同尾部 motif                  |
+| `AB*5` vs `AB*4+C`            | 0.286 | 多出不同尾部 motif                  |
 | `""` vs `""`                  | None  | 两段空序列返回 `None`                |
 | `""` vs `AB*5`                | 1.0   | 单侧为空，结构差异拉满                   |
 
@@ -121,15 +121,15 @@ def edit_distance(a: str, b: str) -> int:
 | 对比场景                          | `get_deduped_structural_diff` | 归一化编辑距离 | 归一化 LCS 距离 | 观察                                        |
 | ----------------------------- | ----------------------------- | ------- | ---------- | ----------------------------------------- |
 | `AAABBBCCCD` vs `AAABBBCCCD`  | 0.0                           | 0.0     | 0.0        | 三者都判断为相同                                  |
-| `AAABBBCCCD` vs `AAABBBCCC`   | 0.5                           | 0.1     | 0.1        | 编辑距离 / LCS 只看少了 1 个字符；结构分看到尾部 motif 缺失    |
-| `AAABBBCCCD` vs `AAABBBCCCE`  | 0.6                           | 0.1     | 0.1        | 逐位置算法对单字符替换敏感；结构分对 motif 词汇变化更敏感          |
-| `AAABBBCCCD` vs `AAABBBCCCDD` | 0.125                         | 0.091   | 0.091      | 多出的重复 D 被折叠成少量高层差异                        |
+| `AAABBBCCCD` vs `AAABBBCCC`   | 0.286                         | 0.1     | 0.1        | 编辑距离 / LCS 只看少了 1 个字符；结构分看到尾部 motif 缺失    |
+| `AAABBBCCCD` vs `AAABBBCCCE`  | 0.4                           | 0.1     | 0.1        | 逐位置算法对单字符替换敏感；结构分对 motif 词汇变化更敏感          |
+| `AAABBBCCCD` vs `AAABBBCCCDD` | 0.143                         | 0.091   | 0.091      | 多出的重复 D 被折叠成少量高层差异                        |
 | `ABABABABAB` vs `ABABABAB`    | 0.0                           | 0.2     | 0.2        | 仅重复次数不同，结构分完全抵消，逐位置算法仍按长度差计分              |
 | `AB*300` vs `AB*250`          | 0.111                         | 0.167   | 0.167      | 重复次数接近时结构分更小，逐位置算法随长度差线性增长                |
 | `AB` vs `AB*300`              | 0.6                           | 0.997   | 0.997      | 逐位置算法接近最大值；结构分仍识别出共同 motif                |
 | `ABABAB` vs `ACACAC`          | 0.833                         | 0.5     | 0.5        | 子表达式整体变化，结构分放大这种 motif 词汇差异               |
 | `ABC*5` vs `ACB*5`            | 0.571                         | 0.667   | 0.333      | ordered motif 顺序变化被结构分识别，LCS 却因保留子序列而低估差异 |
-| `AB*5` vs `AB*4+C`            | 0.333                         | 0.2     | 0.2        | 结构分识别出额外尾部 motif                          |
+| `AB*5` vs `AB*4+C`            | 0.286                         | 0.2     | 0.2        | 结构分识别出额外尾部 motif                          |
 | `""` vs `""`                  | None                          | —       | —          | 两段空序列返回 `None`，归一化分母为 0                   |
 | `""` vs `AB*5`                | 1.0                           | 1.0     | 1.0        | 单侧为空，三种指标都给出最大差异                          |
 
