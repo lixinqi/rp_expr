@@ -9,23 +9,30 @@ from .rp_expr_passes import (
 
 
 class RpExprParser:
-    def __init__(self, window_size=8, fold_policy="default", fold_times=None):
+    def __init__(self, window_size=8, fold_policy="default", fold_times=1024):
         self.window_size = window_size
         self.fold_policy = fold_policy
-        self.fold_times = fold_times
+        self.fold_times = 1024 if fold_times is None else fold_times
+        if not isinstance(self.fold_times, int):
+            raise TypeError("fold_times must be an integer")
+        if self.fold_times < 0:
+            raise ValueError("fold_times must be non-negative")
 
     def __call__(self, primitive_id_lists: t.List[t.List[PrimitiveId]]):
         token_list, id_allocator, token_id2primitive_id = Tokenize(primitive_id_lists)
         flatten_pass = FlattenTokenListPass(id_allocator)
         success, flattened_rp_expr = flatten_pass(token_list)
         assert success
-        fold_pass = RecursiveFoldTokensPass(
-            id_allocator,
-            self.window_size,
-            fold_policy=self.fold_policy,
-            fold_times=self.fold_times,
-        )
-        success, fold_rp_expr = fold_pass(flattened_rp_expr.flattened_tensor)
+        success = False
+        if self.fold_times > 0:
+            # RecursiveFoldTokensPass performs its first fold before its loop.
+            fold_pass = RecursiveFoldTokensPass(
+                id_allocator,
+                self.window_size,
+                fold_policy=self.fold_policy,
+                fold_times=self.fold_times - 1,
+            )
+            success, fold_rp_expr = fold_pass(flattened_rp_expr.flattened_tensor)
         if not success:
             primitive_id2token_id = {
                 primitive_id: token_id

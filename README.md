@@ -20,6 +20,8 @@ Repeat-pattern expression（重复模式表达式）解析与联合去重库，�
 
 * `RecursiveFoldTokensPass`：重复执行折叠，直到没有可折叠的重复 pattern，或在 `fold_times` 次后停止。
 
+`RpExprParser(window_size=8, fold_policy="default", fold_times=1024)` 的 `fold_times` 是总折叠次数上限，包含首轮；可以传入非负整数，`0` 表示不进行重复 pattern 折叠。省略或传入 `None` 时使用默认值 `1024`。parser 在调用处适配次数，底层折叠算法保持不变；末尾的 root 包装不属于重复 pattern 折叠。
+
 * `UnflattenAndSubThresholdPass`：按 separator 把序列拆回多段，并把每段剩余的连续内容折成一个 root token。最终 `LetsListTokenRpExpr.body_rp_expr` 中每段序列对应一个 root，所有 symbol 通过 `symbol_token_ids` 与 `symbol_token_tensors` 构成有序 DAG。
 
 * `LongestRpExprParser`：在外层按递减窗口多次调用 `RpExprParser`，支持比默认窗口更长的 pattern。
